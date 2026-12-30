@@ -45,7 +45,7 @@
         "@types/semver": "^7.5.8",
         "matrix-widget-api": "^1.17.0",
         "rollup-plugin-external-globals": "^0.13.0",
-        "semver": "^7.6.3",
+        "semver": "^7.8.6",
         "typescript": "catalog:",
         "unplugin-dts": "catalog:",
         "vite": "catalog:",
