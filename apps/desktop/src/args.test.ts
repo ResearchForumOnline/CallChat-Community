@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import { expect, describe, it, beforeEach, vi } from "vitest";
+import path from "node:path";
+import { expect, describe, it, beforeEach, afterEach, vi } from "vitest";
 import { fs as memfs, vol } from "memfs";
 import { app } from "electron";
 
@@ -30,6 +31,12 @@ beforeEach(() => {
     vol.reset();
     vi.restoreAllMocks();
     vi.clearAllMocks();
+    vi.stubEnv("ELEMENT_PROFILE_DIR", undefined);
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
 });
 
 describe("getArgsForProtocolRegistration", () => {
@@ -268,7 +275,7 @@ describe("getArgs", () => {
 
             const args = run();
             expect(args).toEqual({
-                userDataPath: "/Users/name/Library/Application Support/Riot",
+                userDataPath: path.normalize("/Users/name/Library/Application Support/Riot"),
                 devtools: false,
                 update: true,
                 hidden: false,

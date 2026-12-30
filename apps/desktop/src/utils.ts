@@ -63,7 +63,7 @@ export async function tryPaths(name: string, root: string, rawPaths: string[]): 
     for (const p of paths) {
         try {
             await afs.stat(p);
-            return p + "/";
+            return path.join(p, path.sep);
         } catch {}
     }
     console.log(`Couldn't find '${name}' in any of: `);
