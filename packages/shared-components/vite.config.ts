@@ -69,6 +69,12 @@ export default defineConfig({
             // make sure to externalize deps that shouldn't be bundled
             // into your library
             external: [
+                // Keep React's runtime and the HTML parser's CommonJS React imports
+                // with the host. Bundling them here creates an invalid "module.exports"
+                // import from React when Webpack consumes this library.
+                "react/jsx-runtime",
+                "react/jsx-dev-runtime",
+                "html-react-parser",
                 "@vector-im/compound-design-tokens",
                 "@vector-im/compound-web",
                 "react-virtuoso",

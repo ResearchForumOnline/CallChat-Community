@@ -44,15 +44,17 @@ export const createMap = (
         });
         map.addControl(new maplibregl.AttributionControl(), "top-right");
 
-        map.on("error", (e) => {
-            logger.error("Failed to load map: check map_style_url in config.json has a valid URL and API key", e.error);
+        const onMapError = (event: { error: unknown }): void => {
+            logger.error("Failed to load map: check map_style_url in config.json has a valid URL and API key", event.error);
             onError?.(new Error(LocationShareError.MapStyleUrlNotReachable));
-        });
+        };
+        map.on("error", onMapError);
+        map.once("remove", () => map.off("error", onMapError));
 
         return map;
     } catch (e) {
         logger.error("Failed to render map", e);
-        const errorMessage = (e as Error)?.message;
+        const errorMessage = e instanceof Error ? e.message : "";
         if (errorMessage.includes("Failed to initialize WebGL")) throw new Error(LocationShareError.WebGLNotEnabled);
         throw e;
     }
