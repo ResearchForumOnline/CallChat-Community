@@ -6,6 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
+import { type EventEmitter } from "node:events";
 import React from "react";
 import { act, fireEvent, getByTestId, render } from "jest-matrix-react";
 import * as maplibregl from "maplibre-gl";
@@ -55,6 +56,14 @@ describe("<Map />", () => {
 
     const mapOptions = { container: {} as unknown as HTMLElement, style: "" };
     const mockMap = new maplibregl.Map(mapOptions);
+
+    it("releases the map error handler on unmount", () => {
+        const events = mockMap as unknown as EventEmitter;
+        const { unmount } = getComponent();
+        expect(events.listenerCount("error")).toBe(1);
+        unmount();
+        expect(events.listenerCount("error")).toBe(0);
+    });
 
     it("renders", () => {
         const { container } = getComponent();

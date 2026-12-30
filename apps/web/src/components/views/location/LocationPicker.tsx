@@ -82,18 +82,8 @@ class LocationPicker extends React.Component<ILocationPickerProps, IState> {
 
             this.map.addControl(this.geolocate);
 
-            this.map.on("error", (e) => {
-                logger.error(
-                    "Failed to load map: check map_style_url in config.json has a valid URL and API key",
-                    e.error,
-                );
-                this.setState({ error: LocationShareError.MapStyleUrlNotReachable });
-            });
-
-            this.map.on("load", () => {
-                this.geolocate?.trigger();
-            });
-
+            this.map.on("error", this.onMapError);
+            this.map.on("load", this.onMapLoad);
             this.geolocate.on("error", this.onGeolocateError);
 
             if (isSharingOwnLocation(this.props.shareType)) {
@@ -110,7 +100,8 @@ class LocationPicker extends React.Component<ILocationPickerProps, IState> {
             }
         } catch (e) {
             logger.error("Failed to render map", e);
-            const errorMessage = (e as Error)?.message;
+            this.disposeMap();
+            const errorMessage = e instanceof Error ? e.message : "";
             let errorType;
             if (errorMessage === LocationShareError.MapStyleUrlNotConfigured)
                 errorType = LocationShareError.MapStyleUrlNotConfigured;
@@ -122,11 +113,35 @@ class LocationPicker extends React.Component<ILocationPickerProps, IState> {
     }
 
     public componentWillUnmount(): void {
+        this.context.off(ClientEvent.ClientWellKnown, this.updateStyleUrl);
+        this.disposeMap();
+    }
+
+    private onMapError = (event: { error: unknown }): void => {
+        logger.error("Failed to load map: check map_style_url in config.json has a valid URL and API key", event.error);
+        this.setState({ error: LocationShareError.MapStyleUrlNotReachable }, this.disposeMap);
+    };
+
+    private onMapLoad = (): void => {
+        this.geolocate?.trigger();
+    };
+
+    private detachGeolocate(): void {
         this.geolocate?.off("error", this.onGeolocateError);
         this.geolocate?.off("geolocate", this.onGeolocate);
-        this.map?.off("click", this.onClick);
-        this.context.off(ClientEvent.ClientWellKnown, this.updateStyleUrl);
+        this.geolocate = undefined;
     }
+
+    private disposeMap = (): void => {
+        this.detachGeolocate();
+        this.map?.off("error", this.onMapError);
+        this.map?.off("load", this.onMapLoad);
+        this.map?.off("click", this.onClick);
+        this.marker?.remove();
+        this.marker = undefined;
+        this.map?.remove();
+        this.map = undefined;
+    };
 
     private addMarkerToMap = (): void => {
         this.marker = new maplibregl.Marker({
@@ -180,7 +195,9 @@ class LocationPicker extends React.Component<ILocationPickerProps, IState> {
         }
 
         if (this.geolocate) {
-            this.map?.removeControl(this.geolocate);
+            const control = this.geolocate;
+            this.detachGeolocate();
+            this.map?.removeControl(control);
         }
     };
 

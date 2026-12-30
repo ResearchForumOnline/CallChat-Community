@@ -17,7 +17,9 @@ class MockMap extends EventEmitter {
     setCenter = jest.fn();
     setStyle = jest.fn();
     fitBounds = jest.fn();
-    remove = jest.fn();
+    remove = jest.fn(() => {
+        this.emit("remove");
+    });
 }
 const MockMapInstance = new MockMap();
 

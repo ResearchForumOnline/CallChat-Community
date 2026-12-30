@@ -6,6 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
+import { type EventEmitter } from "node:events";
 import React from "react";
 import { act, fireEvent, render, type RenderResult } from "jest-matrix-react";
 import * as maplibregl from "maplibre-gl";
@@ -78,6 +79,46 @@ describe("LocationPicker", () => {
             mocked(findMapStyleUrl).mockReturnValue("tileserver.com");
         });
 
+        it("detaches map events between openings and only triggers the current picker", () => {
+            const events = mockMap as unknown as EventEmitter;
+            for (let i = 0; i < 12; i++) {
+                getComponent().unmount();
+            }
+            expect(events.listenerCount("load")).toBe(0);
+            expect(events.listenerCount("error")).toBe(0);
+
+            const { unmount } = getComponent();
+            act(() => {
+                events.emit("load");
+            });
+            expect(mockGeolocate.trigger).toHaveBeenCalledTimes(1);
+            unmount();
+            events.emit("load");
+            expect(mockGeolocate.trigger).toHaveBeenCalledTimes(1);
+        });
+
+        it("removes the active marker and map on close", () => {
+            const { unmount } = getComponent();
+            act(() => {
+                (mockGeolocate as unknown as EventEmitter).emit("geolocate", mockGeolocationPosition);
+            });
+            expect(mockMarker.addTo).toHaveBeenCalledWith(mockMap);
+            unmount();
+            expect(mockMarker.remove).toHaveBeenCalledTimes(1);
+            expect(mockMap.remove).toHaveBeenCalledTimes(1);
+        });
+
+        it("releases a partially constructed map exactly once", () => {
+            jest.spyOn(logger, "error").mockImplementation(() => {});
+            mocked(mockMap).addControl.mockImplementationOnce(() => {
+                throw new Error("Failed to add map control");
+            });
+            const { unmount } = getComponent();
+            expect(mockMap.remove).toHaveBeenCalledTimes(1);
+            unmount();
+            expect(mockMap.remove).toHaveBeenCalledTimes(1);
+        });
+
         it("displays error when map emits an error", () => {
             // suppress expected error log
             jest.spyOn(logger, "error").mockImplementation(() => {});
@@ -89,6 +130,8 @@ describe("LocationPicker", () => {
             });
 
             expect(getByTestId("map-rendering-error")).toBeInTheDocument();
+            expect(mockMap.remove).toHaveBeenCalledTimes(1);
+            expect((mockMap as unknown as EventEmitter).listenerCount("load")).toBe(0);
             expect(
                 getByText(
                     "This homeserver is not configured correctly to display maps, " +
