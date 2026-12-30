@@ -113,6 +113,15 @@ const MISC_EXPECTED_RESULT = [
 /* eslint-disable max-len */
 
 describe("parseUserAgent()", () => {
+    it.each([
+        ["Acme (Alpha) X", "Acme (Alpha) X"],
+        ["Google Nexus 5", "LG Nexus 5"],
+        ["Linux", undefined],
+    ])("distinguishes the Android handset from the Matrix SDK for %s", (model, expected) => {
+        const agent = `CallChat/1.7.0 (${model}; Android 14; ABX; Flavour FDroid; MatrixAndroidSdk2 1.7.3)`;
+        expect(parseUserAgent(agent)).toEqual(makeDeviceExtendedInfo(DeviceType.Mobile, expected, "Android 14"));
+    });
+
     it("returns deviceType unknown when user agent is falsy", () => {
         expect(parseUserAgent(undefined)).toEqual({
             deviceType: DeviceType.Unknown,

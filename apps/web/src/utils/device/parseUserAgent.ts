@@ -95,16 +95,27 @@ export const parseUserAgent = (userAgent?: string): ExtendedDeviceInformation =>
         operatingSystem.name,
         shouldIgnoreOSVersion ? undefined : operatingSystem.version,
     );
-    const deviceModel = concatenateNameAndVersion(device.vendor, device.model);
     const client = concatenateNameAndVersion(browser.name, browser.version);
 
     // only try to parse custom model and OS when device type is known
     const { customDeviceModel, customDeviceOS } =
         deviceType !== DeviceType.Unknown ? checkForCustomValues(userAgent) : ({} as CustomValues);
 
+    let deviceModel = concatenateNameAndVersion(device.vendor, device.model) || customDeviceModel;
+    // Some Android clients put their SDK version last, where UAParser can mistake it for the hardware.
+    if (
+        operatingSystem.name === "Android" &&
+        device.vendor === "Generic" &&
+        /^MatrixAndroidSdk\d*\s+\d/i.test(device.model ?? "")
+    ) {
+        // Native clients put the phone first. Legacy agents may start with the Linux platform instead.
+        deviceModel =
+            customDeviceOS?.startsWith("Android ") && customDeviceModel !== "Linux" ? customDeviceModel : undefined;
+    }
+
     return {
         deviceType,
-        deviceModel: deviceModel || customDeviceModel,
+        deviceModel,
         deviceOperatingSystem: deviceOperatingSystem || customDeviceOS,
         client,
     };
