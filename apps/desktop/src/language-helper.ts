@@ -5,13 +5,12 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import counterpart from "counterpart";
 import { type TranslationKey as TKey } from "matrix-web-i18n";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type EN from "./i18n/strings/en_EN.json";
-import { loadJsonFile } from "./utils.js";
+import { type JsonObject as Messages, loadJsonFile } from "./utils.js";
 import type Store from "./store.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -27,34 +26,38 @@ interface Variables {
     count?: number;
 }
 
-export function _t(text: TranslationKey, variables: Variables = {}): string {
-    const { count } = variables;
+let english: Messages = {};
+let active: Messages = {};
+const englishPlurals = new Intl.PluralRules(FALLBACK_LOCALE);
+let plurals = englishPlurals;
 
-    // Horrible hack to avoid https://github.com/vector-im/element-web/issues/4191
-    // The interpolation library that counterpart uses does not support undefined/null
-    // values and instead will throw an error. This is a problem since everywhere else
-    // in JS land passing undefined/null will simply stringify instead, and when converting
-    // valid ES6 template strings to i18n strings it's extremely easy to pass undefined/null
-    // if there are no existing null guards. To avoid this making the app completely inoperable,
-    // we'll check all the values for undefined/null and stringify them here.
-    Object.keys(variables).forEach((key) => {
-        if (variables[key] === undefined) {
-            console.warn("safeCounterpartTranslate called with undefined interpolation name: " + key);
-            variables[key] = "undefined";
-        }
-        if (variables[key] === null) {
-            console.warn("safeCounterpartTranslate called with null interpolation name: " + key);
-            variables[key] = "null";
-        }
-    });
-    let translated = counterpart.translate(text, variables);
-    if (!translated && count !== undefined) {
-        // counterpart does not do fallback if no pluralisation exists in the preferred language, so do it here
-        translated = counterpart.translate(text, { ...variables, locale: FALLBACK_LOCALE });
+function lookup(
+    messages: Messages,
+    key: string,
+    count: number | undefined,
+    rules: Intl.PluralRules,
+): string | undefined {
+    let entry: unknown = messages;
+    for (const part of key.split("|")) {
+        if (!entry || typeof entry !== "object" || !Object.hasOwn(entry, part)) return undefined;
+        entry = (entry as Messages)[part];
     }
+    if (entry && typeof entry === "object" && typeof count === "number") {
+        const forms = entry as Messages;
+        const category = count === 0 && Object.hasOwn(forms, "zero") ? "zero" : rules.select(count);
+        entry = forms[category] ?? forms.other;
+    }
+    return typeof entry === "string" ? entry : undefined;
+}
 
-    // The translation returns text so there's no XSS vector here (no unsafe HTML, no code execution)
-    return translated;
+export function _t(text: TranslationKey, variables: Variables = {}): string {
+    const template =
+        lookup(active, text, variables.count, plurals) ??
+        lookup(english, text, variables.count, englishPlurals) ??
+        text;
+    return template.replace(/%\(([^)]+)\)s/g, (placeholder: string, key: string) =>
+        Object.hasOwn(variables, key) ? String(variables[key]) : placeholder,
+    );
 }
 
 type Component = () => void;
@@ -66,9 +69,9 @@ export class AppLocalization {
     private readonly store: Store;
 
     public constructor({ components = [], store }: { components: Component[]; store: Store }) {
-        counterpart.registerTranslations(FALLBACK_LOCALE, this.fetchTranslationJson("en_EN"));
-        counterpart.setFallbackLocale(FALLBACK_LOCALE);
-        counterpart.setSeparator("|");
+        english = this.fetchTranslationJson("en_EN");
+        active = english;
+        plurals = englishPlurals;
 
         this.store = store;
         if (Array.isArray(components)) {
@@ -96,10 +99,10 @@ export class AppLocalization {
         return parts.join("_");
     }
 
-    public fetchTranslationJson(locale: string): Record<string, string> {
+    public fetchTranslationJson(locale: string): Messages {
         try {
             console.log("Fetching translation json for locale: " + locale);
-            return loadJsonFile(__dirname, "i18n", "strings", `${this.denormalize(locale)}.json`);
+            return loadJsonFile<Messages>(__dirname, "i18n", "strings", `${this.denormalize(locale)}.json`);
         } catch (e) {
             console.log(`Could not fetch translation json for locale: '${locale}'`, e);
             return {};
@@ -113,15 +116,19 @@ export class AppLocalization {
             locales = [locales];
         }
 
-        const loadedLocales = locales.filter((locale) => {
-            const translations = this.fetchTranslationJson(locale);
-            if (translations !== null) {
-                counterpart.registerTranslations(locale, translations);
+        active = english;
+        plurals = englishPlurals;
+        for (const language of locales) {
+            const translations = this.fetchTranslationJson(language);
+            if (!Object.keys(translations).length) continue;
+            active = translations;
+            try {
+                plurals = new Intl.PluralRules(language.replaceAll("_", "-"));
+            } catch {
+                plurals = englishPlurals;
             }
-            return !!translations;
-        });
-
-        counterpart.setLocale(loadedLocales[0]);
+            break;
+        }
         this.store.set(AppLocalization.STORE_KEY, locales);
 
         this.resetLocalizedUI();

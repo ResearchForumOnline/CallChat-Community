@@ -30,7 +30,6 @@ catalog:
     "@fontsource/inter": 5.2.8
     # vite
     vite: 8.2.6
-    vite-plugin-node-polyfills: 0.28.0
     vite-plugin-svgr: 5.2.0
     vitest: 4.1.12
     "@vitest/spy": 4.1.12
@@ -75,6 +74,8 @@ allowBuilds:
     workerd: true
 
 patchedDependencies:
+    # Zod 4 validates function arguments through implement() instead of args().
+    "eslint-plugin-react-compiler@19.1.0-rc.2": patches/eslint-plugin-react-compiler.patch
     # Workaround for missing types export
     "@vector-im/matrix-wysiwyg": patches/@vector-im__matrix-wysiwyg.patch
     # Workaround for lack of React 19 support
@@ -115,12 +116,22 @@ allowedDeprecatedVersions:
     react-beautiful-dnd: "13"
 
 overrides:
+    "domutils@>=2 <4.1.0": 4.1.2
+    # css-select 7 uses domhandler for tag checks with domutils 4.
+    "css-select@>=4 <7": 7.0.0
+    "parse5@>=7 <8.1.1": 8.1.1
+    "tar@>=7 <8.2.2": 8.2.4
+    "eslint-plugin-react-compiler>zod": 4.6.7
+    "eslint-plugin-react-compiler>zod-validation-error": 4.0.2
+    # All web templates explicitly turn off minification. The plugin requires
+    # this optional code path lazily. Keep its types for the webpack config.
+    "html-webpack-plugin>html-minifier-terser": "-"
     pretty-format@30>react-is: 19.2.6
     "@types/react": "catalog:"
     "@types/react-dom": "catalog:"
     oidc-client-ts: 3.5.0
     jwt-decode: 4.0.0
-    caniuse-lite: 1.0.30001799
+    caniuse-lite: 1.0.30001835
     markdown-it: 14.5.0
     matrix-widget-api: "^1.17.0"
     "@types/node": 25.9.3

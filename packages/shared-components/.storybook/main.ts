@@ -7,7 +7,6 @@ Please see LICENSE files in the repository root for full details.
 
 import type { StorybookConfig } from "@storybook/react-vite";
 import fs from "node:fs";
-import { nodePolyfills } from "vite-plugin-node-polyfills";
 import { mergeConfig, normalizePath, type Plugin } from "vite";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,10 +79,9 @@ const config: StorybookConfig = {
     },
     async viteFinal(config) {
         return mergeConfig(config, {
+            resolve: { alias: { events: fileURLToPath(import.meta.resolve("events/events.js")) } },
             plugins: [
                 layerSharedComponentCssModules(),
-                // Needed for counterpart to work
-                nodePolyfills({ include: ["util"], globals: { global: false } }),
                 {
                     name: "language-middleware",
                     configureServer(server) {

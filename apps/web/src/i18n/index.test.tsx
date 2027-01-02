@@ -118,13 +118,8 @@ describe("languageHandler", function () {
         beforeEach(async () => {
             stubClient();
             await setLanguage("lv");
-            // counterpart doesn't expose any way to restore default config
-            // missingEntryGenerator is mocked in the root setup file
-            // reset to default here
-            const counterpartDefaultMissingEntryGen = function (key: string) {
-                return "missing translation: " + key;
-            };
-            setMissingEntryGenerator(counterpartDefaultMissingEntryGen);
+            // Use the normal fallback behavior instead of the test setup's key abbreviation.
+            setMissingEntryGenerator((key) => "missing translation: " + key);
         });
 
         // mocked lv has only `"Uploading %(filename)s and %(count)s others|one"`

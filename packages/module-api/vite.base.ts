@@ -9,10 +9,15 @@ Please see LICENSE files in the repository root for full details.
  * Base vite config for building Element modules
  */
 
+import { createRequire } from "node:module";
 import { defineConfig, esmExternalRequirePlugin } from "vite";
 import externalGlobals from "rollup-plugin-external-globals";
 
 export default defineConfig({
+    // The modules only need EventEmitter in the browser.
+    resolve: {
+        alias: [{ find: /^(?:node:)?events$/, replacement: createRequire(import.meta.url).resolve("events/") }],
+    },
     build: {
         outDir: "lib",
         target: "esnext",

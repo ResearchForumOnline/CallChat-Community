@@ -1,0 +1,15 @@
+diff --git a/dist/index.js b/dist/index.js
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -33793,5 +33793,10 @@
+    * of that module's type signature.
+    */
+-  moduleTypeProvider: import_zod3.z.nullable(import_zod3.z.function().args(import_zod3.z.string())).default(null),
++  moduleTypeProvider: import_zod3.z.custom((fn) => typeof fn === "function")
++    .transform((fn) => import_zod3.z.function({
++      input: [import_zod3.z.string()],
++      output: import_zod3.z.unknown()
++    }).implement(fn))
++    .nullable().default(null),
+   /**
+    * A list of functions which the application compiles as macros, where
