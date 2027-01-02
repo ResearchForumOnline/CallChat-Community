@@ -66,7 +66,7 @@ export async function registerCustomTranslations({
 }
 
 function doRegisterTranslations(customTranslations: TranslationStringsObject): void {
-    // We convert the operator-friendly version into something counterpart can consume.
+    // Group the custom translations by language.
     // Map: lang → Record: string → translation
     const langs: MapWithDefault<string, Record<string, string>> = new MapWithDefault(() => ({}));
     for (const [translationKey, translations] of Object.entries(customTranslations)) {
@@ -75,7 +75,6 @@ function doRegisterTranslations(customTranslations: TranslationStringsObject): v
         }
     }
 
-    // Finally, tell counterpart about our translations
     for (const [lang, translations] of langs) {
         registerTranslations(lang, translations);
     }

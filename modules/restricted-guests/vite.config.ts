@@ -9,7 +9,6 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mergeConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { nodePolyfills } from "vite-plugin-node-polyfills";
 import { importCSSSheet } from "@arcmantle/vite-plugin-import-css-sheet";
 import baseConfig from "@element-hq/element-web-module-api/vite.base.ts";
 
@@ -24,11 +23,5 @@ export default mergeConfig(baseConfig, {
             formats: ["es"],
         },
     },
-    plugins: [
-        importCSSSheet(),
-        react(),
-        nodePolyfills({
-            include: ["events"],
-        }),
-    ],
+    plugins: [importCSSSheet(), react()],
 });

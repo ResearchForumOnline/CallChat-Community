@@ -11,7 +11,7 @@ import { retry } from "../utils/promise";
 
 const i18nFolder = "i18n/";
 
-interface ICounterpartTranslation {
+interface TranslationData {
     [key: string]:
         | string
         | {
@@ -24,7 +24,7 @@ interface ICounterpartTranslation {
  * @param langPath the name of the language file within the i18n dir
  * @param num the number of times to retry
  */
-export async function getLanguageRetry(langPath: string, num = 3): Promise<ICounterpartTranslation> {
+export async function getLanguageRetry(langPath: string, num = 3): Promise<TranslationData> {
     return retry(
         () => getLanguage(i18nFolder + langPath),
         num,
@@ -36,7 +36,7 @@ export async function getLanguageRetry(langPath: string, num = 3): Promise<ICoun
     );
 }
 
-async function getLanguage(langPath: string): Promise<ICounterpartTranslation> {
+async function getLanguage(langPath: string): Promise<TranslationData> {
     const res = await fetch(langPath, { method: "GET" });
 
     if (!res.ok) {

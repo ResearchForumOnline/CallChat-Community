@@ -23,7 +23,6 @@
  */
 import React from "react";
 import { KEY_SEPARATOR } from "matrix-web-i18n";
-import counterpart from "counterpart";
 
 export { KEY_SEPARATOR, normalizeLanguageKey, getNormalizedLanguageKeys } from "matrix-web-i18n";
 
@@ -36,29 +35,57 @@ const i18nFolder = "i18n/";
 // Useful for debugging and testing
 const ANNOTATE_STRINGS = false;
 
-// We use english strings as keys, some of which contain full stops
-counterpart.setSeparator(KEY_SEPARATOR);
-
-// see `translateWithFallback` for an explanation of fallback handling
 const FALLBACK_LOCALE = "en";
-counterpart.setFallbackLocale(FALLBACK_LOCALE);
+let locale = FALLBACK_LOCALE;
+const englishPlurals = new Intl.PluralRules(FALLBACK_LOCALE);
+const pluralRules = new Map([[FALLBACK_LOCALE, englishPlurals]]);
+const catalogs = new Map<string, Map<string, string>>();
+let missingEntry: ((key: string) => unknown) | undefined;
 
-// export wrappers around these functions because if we used counterpart directly from
-// element-web, it operates on a different instance of counterpart
-export function registerTranslations(locale: string, data: object): void {
-    counterpart.registerTranslations(locale, data);
+/** Merge text leaves from the app, language pack and modules without mutating the inputs. */
+export function registerTranslations(language: string, data: object): void {
+    const entries = catalogs.get(language) ?? new Map<string, string>();
+    catalogs.set(language, entries);
+
+    function register(group: object, prefix: string): void {
+        for (const [name, value] of Object.entries(group)) {
+            const key = prefix + name;
+            if (typeof value === "string") {
+                entries.set(key, value);
+            } else if (value && typeof value === "object" && !Array.isArray(value)) {
+                register(value, key + KEY_SEPARATOR);
+            }
+        }
+    }
+
+    register(data, "");
 }
 
 export function setMissingEntryGenerator(callback: (value: string) => void): void {
-    counterpart.setMissingEntryGenerator(callback);
+    missingEntry = callback;
 }
 
 export function getLocale(): string {
-    return counterpart.getLocale();
+    return locale;
 }
 
 export function setLocale(value: string): string {
-    return counterpart.setLocale(value);
+    const previous = locale;
+    locale = value;
+    return previous;
+}
+
+function rulesFor(language: string): Intl.PluralRules {
+    const cached = pluralRules.get(language);
+    if (cached) return cached;
+    try {
+        const rules = new Intl.PluralRules(language.replaceAll("_", "-"));
+        pluralRules.set(language, rules);
+        return rules;
+    } catch {
+        // Custom locales may not have a standard language tag.
+        return englishPlurals;
+    }
 }
 
 // Function which only purpose is to mark that a string is translatable
@@ -67,73 +94,35 @@ export function _td(s: TranslationKey): TranslationKey {
     return s;
 }
 
-function isValidTranslation(translated: string): boolean {
-    return typeof translated === "string" && !translated.startsWith("missing translation:");
+function lookup(language: string, key: string, count: number | undefined): string | undefined {
+    const entries = catalogs.get(language);
+    if (!entries) return undefined;
+
+    if (typeof count === "number") {
+        const prefix = key + KEY_SEPARATOR;
+        const rules = rulesFor(language);
+        // Some translations have an explicit zero even when the language uses "other".
+        const zero = count === 0 ? entries.get(prefix + "zero") : undefined;
+        const value = zero ?? entries.get(prefix + rules.select(count)) ?? entries.get(prefix + "other");
+        if (value !== undefined) return value;
+    }
+    return entries.get(key);
 }
 
-/**
- * to improve screen reader experience translations that are not in the main page language
- * eg a translation that fell back to english from another language
- * should be wrapped with an appropriate `lang='en'` attribute
- * counterpart's `translate` doesn't expose a way to determine if the resulting translation
- * is in the target locale or a fallback locale
- * for this reason, force fallbackLocale === locale in the first call to translate
- * and fallback 'manually' so we can mark fallback strings appropriately
- * */
-const translateWithFallback = (text: string, options?: IVariables): { translated: string; isFallback?: boolean } => {
-    const translated = counterpart.translate(text, { ...options, fallbackLocale: counterpart.getLocale() });
-    if (isValidTranslation(translated)) {
-        return { translated };
-    }
+// Keep the fallback flag for screen readers. React substitutions happen after lookup.
+function translateWithFallback(text: string, variables?: IVariables): { translated: string; isFallback?: boolean } {
+    // Error logs can request English without changing the UI language.
+    const language = typeof variables?.locale === "string" ? variables.locale : locale;
+    const translated = lookup(language, text, variables?.count);
+    if (translated !== undefined) return { translated };
+    const fallback = lookup(FALLBACK_LOCALE, text, variables?.count);
+    if (fallback !== undefined) return { translated: fallback, isFallback: true };
 
-    const fallbackTranslated = counterpart.translate(text, { ...options, locale: FALLBACK_LOCALE });
-    if (isValidTranslation(fallbackTranslated)) {
-        return { translated: fallbackTranslated, isFallback: true };
+    const generated = missingEntry?.(language + KEY_SEPARATOR + text);
+    if (typeof generated === "string" && !generated.startsWith("missing translation:")) {
+        return { translated: generated };
     }
-
-    // Even the translation via FALLBACK_LOCALE failed; this can happen if
-    //
-    // 1. The string isn't in the translations dictionary, usually because you're in develop
-    // and haven't run pnpm i18n
-    // 2. Loading the translation resources over the network failed, which can happen due to
-    // to network or if the client tried to load a translation that's been removed from the
-    // server.
-    //
-    // At this point, its the lesser evil to show the i18n key which will be in English but not human-friendly,
-    // so the user can still make out *something*, rather than an opaque possibly-untranslated "missing translation" error.
     return { translated: text, isFallback: true };
-};
-
-// Wrapper for counterpart's translation function so that it handles nulls and undefineds properly
-// Takes the same arguments as counterpart.translate()
-function safeCounterpartTranslate(text: string, variables?: IVariables): { translated: string; isFallback?: boolean } {
-    // Don't do substitutions in counterpart. We handle it ourselves so we can replace with React components
-    // However, still pass the variables to counterpart so that it can choose the correct plural if count is given
-    // It is enough to pass the count variable, but in the future counterpart might make use of other information too
-    const options: IVariables & {
-        interpolate: boolean;
-    } = { ...variables, interpolate: false };
-
-    // Horrible hack to avoid https://github.com/vector-im/element-web/issues/4191
-    // The interpolation library that counterpart uses does not support undefined/null
-    // values and instead will throw an error. This is a problem since everywhere else
-    // in JS land passing undefined/null will simply stringify instead, and when converting
-    // valid ES6 template strings to i18n strings it's extremely easy to pass undefined/null
-    // if there are no existing null guards. To avoid this making the app completely inoperable,
-    // we'll check all the values for undefined/null and stringify them here.
-    if (options && typeof options === "object") {
-        Object.keys(options).forEach((k) => {
-            if (options[k] === undefined) {
-                console.warn("safeCounterpartTranslate called with undefined interpolation name: " + k);
-                options[k] = "undefined";
-            }
-            if (options[k] === null) {
-                console.warn("safeCounterpartTranslate called with null interpolation name: " + k);
-                options[k] = "null";
-            }
-        });
-    }
-    return translateWithFallback(text, options);
 }
 
 /**
@@ -184,7 +173,7 @@ export function _t(text: TranslationKey, variables: RichVariables): React.ReactN
 // Returns ReactNode when tags are provided (regardless of variables)
 export function _t(text: TranslationKey, variables: RichVariables | undefined, tags: Tags): React.ReactNode;
 export function _t(text: TranslationKey, variables?: StringVariables | RichVariables, tags?: Tags): TranslatedString {
-    const { translated } = safeCounterpartTranslate(text, variables);
+    const { translated } = translateWithFallback(text, variables);
     const substituted = substitute(translated, variables, tags);
     return annotateStrings(substituted, text);
 }
@@ -194,7 +183,7 @@ export function _t(text: TranslationKey, variables?: StringVariables | RichVaria
  * @param key - the translation key to return the value for
  */
 export function lookupString(key: TranslationKey): string {
-    return safeCounterpartTranslate(key, {}).translated;
+    return translateWithFallback(key, {}).translated;
 }
 
 /*
@@ -213,7 +202,7 @@ export function _tDom(text: TranslationKey, variables: RichVariables): React.Rea
 export function _tDom(text: TranslationKey, variables: RichVariables, tags: Tags): React.ReactNode;
 export function _tDom(text: TranslationKey, variables?: IVariables, tags?: Tags): TranslatedString {
     // The translation returns text so there's no XSS vector here (no unsafe HTML, no code execution)
-    const { translated, isFallback } = safeCounterpartTranslate(text, variables);
+    const { translated, isFallback } = translateWithFallback(text, variables);
     const substituted = substitute(translated, variables, tags);
 
     // wrap en fallback translation with lang attribute for screen readers
@@ -377,7 +366,7 @@ export function replaceByRegexes(text: string, mapping: IVariables | Tags): stri
                 // commonly unused variables here, if there are any.
                 regexpString !== "%\\(count\\)s" &&
                 // Ignore the `locale` option which can be used to override the locale
-                // in counterpart
+                // in the translation catalog
                 regexpString !== "%\\(locale\\)s"
             ) {
                 console.log(`Could not find ${regexp} in ${text}`);
@@ -408,11 +397,11 @@ export async function setLanguage(language: string): Promise<void> {
 
     const languageData = await getLanguage(i18nFolder + availableLanguages[chosenLanguage]);
 
-    counterpart.registerTranslations(chosenLanguage, languageData);
-    counterpart.setLocale(chosenLanguage);
+    registerTranslations(chosenLanguage, languageData);
+    setLocale(chosenLanguage);
 }
 
-interface ICounterpartTranslation {
+interface TranslationData {
     [key: string]:
         | string
         | {
@@ -420,7 +409,7 @@ interface ICounterpartTranslation {
           };
 }
 
-async function getLanguage(langPath: string): Promise<ICounterpartTranslation> {
+async function getLanguage(langPath: string): Promise<TranslationData> {
     console.log("Loading language from", langPath);
     const res = await fetch(langPath, { method: "GET" });
 

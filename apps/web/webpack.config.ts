@@ -265,7 +265,6 @@ export default (env: string, argv: Record<string, any>): webpack.Configuration =
                 "crypto": false,
                 "events": import.meta.resolve("events/"),
 
-                // Polyfill needed by counterpart
                 "util": import.meta.resolve("util/"),
                 // Polyfill needed by sentry
                 "process/browser": import.meta.resolve("process/browser"),

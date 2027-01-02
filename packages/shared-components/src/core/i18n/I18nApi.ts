@@ -37,7 +37,6 @@ export class I18nApi implements II18nApi {
             }
         }
 
-        // Finally, tell counterpart about our translations
         for (const lang in langs) {
             registerTranslations(lang, langs[lang]);
         }
