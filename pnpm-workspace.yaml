@@ -32,10 +32,10 @@ catalog:
     vite: 8.2.6
     vite-plugin-node-polyfills: 0.28.0
     vite-plugin-svgr: 5.2.0
-    vitest: 4.1.9
-    "@vitest/spy": 4.1.9
-    "@vitest/coverage-v8": 4.1.9
-    "@vitest/browser-playwright": 4.1.9
+    vitest: 4.1.12
+    "@vitest/spy": 4.1.12
+    "@vitest/coverage-v8": 4.1.12
+    "@vitest/browser-playwright": 4.1.12
     "@vitejs/plugin-react": 6.0.2
     unplugin-dts: 1.0.1
 
@@ -121,14 +121,14 @@ overrides:
     oidc-client-ts: 3.5.0
     jwt-decode: 4.0.0
     caniuse-lite: 1.0.30001799
-    markdown-it: 14.1.1
+    markdown-it: 14.5.0
     matrix-widget-api: "^1.17.0"
     "@types/node": 25.9.3
     config-file-ts: 0.2.8-rc1
     node-abi: 4.31.0
     "@types/pg-pool": 2.0.7
-    esbuild@<=0.24.2: 0.27.4
-    esbuild@~0.27.0: 0.27.4
+    esbuild@<=0.24.2: 0.28.2
+    esbuild@~0.27.0: 0.28.2
     uuid@>=11 <11.1.1: 11.1.1
     # Keep older, unaffected minimatch and undici API lines used by build tools.
     "minimatch@>=7 <11.0.25": ^11.0.25
@@ -141,7 +141,23 @@ overrides:
     "postcss@8.5.27": 8.5.35
     "websocket-driver@<0.8.3": 0.8.3
     "css-what@>=2 <8.1.0": 8.1.0
-    "@opentelemetry/instrumentation-http@>=0.204.0 <0.222.0": 0.222.0
+    "ws@>=8 <8.23.4": 8.23.4
+    "pbkdf2@>=3 <3.1.7": 3.1.7
+    # Keep both parser APIs required by the test and packaging tools.
+    "js-yaml@>=3 <3.15.3": 3.15.3
+    "js-yaml@>=4 <4.3.3": 4.3.3
+    "semver@>=5 <5.7.3": 5.7.3
+    "semver@>=6 <6.3.2": 6.3.2
+    "semver@>=7 <7.8.6": 7.8.6
+    "tinypool@>=2 <2.1.2": 2.2.0
+    "moment@>=2.29.2 <2.31.0": 2.31.0
+    "sockjs>uuid": 11.1.1
+    # VitePress and Mermaid pin older versions than the web workspace.
+    "vitepress>vite": 6.4.6
+    "vue@>=3 <3.5.42": 3.5.49
+    "browserslist@>=4 <4.28.7": 4.30.0
+    # KaTeX 0.18.11 was deprecated for breaking changes.
+    "mermaid>katex": 0.18.10
     yaml@>=2 <2.8.3: 2.8.4
     "@protobufjs/utf8@1 <1.1.1": 1.1.1
     # Workaround for https://github.com/electron/electron/issues/51619
